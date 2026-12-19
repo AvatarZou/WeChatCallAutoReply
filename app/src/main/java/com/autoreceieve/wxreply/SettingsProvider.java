@@ -33,18 +33,20 @@ public class SettingsProvider extends ContentProvider {
         SharedPreferences sp = ctx.getSharedPreferences(Config.PREFS, Context.MODE_PRIVATE);
         JSONObject o = new JSONObject();
         try {
-            o.put("enabled", sp.getBoolean(Config.K_ENABLED, Config.DEF_ENABLED));
-            int delay = sp.getInt(Config.K_DELAY_SEC, Config.DEF_DELAY_SEC);
-            if (delay < Config.MIN_DELAY_SEC) delay = Config.MIN_DELAY_SEC;
-            if (delay > Config.MAX_DELAY_SEC) delay = Config.MAX_DELAY_SEC;
-            o.put("delay", delay);
-            o.put("defaultReply", sp.getString(Config.K_REPLY_DEFAULT, Config.DEF_REPLY));
-            o.put("customEnabled", sp.getBoolean(Config.K_CUSTOM_ENABLED, Config.DEF_CUSTOM_ENABLED));
-            o.put("voiceMissed", sp.getString(Config.K_VOICE_MISSED, ""));
-            o.put("videoMissed", sp.getString(Config.K_VIDEO_MISSED, ""));
-            o.put("voiceRejected", sp.getString(Config.K_VOICE_REJECTED, ""));
-            o.put("videoRejected", sp.getString(Config.K_VIDEO_REJECTED, ""));
-            o.put("groupEnabled", sp.getBoolean(Config.K_GROUP_ENABLED, Config.DEF_GROUP_ENABLED));
+            Config.ConfigSnapshot c = ConfigChannel.defaults();
+            c.enabled = sp.getBoolean(Config.K_ENABLED, Config.DEF_ENABLED);
+            c.delaySec = sp.getInt(Config.K_DELAY_SEC, Config.DEF_DELAY_SEC);
+            if (c.delaySec < Config.MIN_DELAY_SEC) c.delaySec = Config.MIN_DELAY_SEC;
+            if (c.delaySec > Config.MAX_DELAY_SEC) c.delaySec = Config.MAX_DELAY_SEC;
+            c.defaultReply = sp.getString(Config.K_REPLY_DEFAULT, Config.DEF_REPLY);
+            c.customEnabled = sp.getBoolean(Config.K_CUSTOM_ENABLED, Config.DEF_CUSTOM_ENABLED);
+            c.voiceMissed = sp.getString(Config.K_VOICE_MISSED, "");
+            c.videoMissed = sp.getString(Config.K_VIDEO_MISSED, "");
+            c.voiceRejected = sp.getString(Config.K_VOICE_REJECTED, "");
+            c.videoRejected = sp.getString(Config.K_VIDEO_REJECTED, "");
+            c.groupEnabled = sp.getBoolean(Config.K_GROUP_ENABLED, Config.DEF_GROUP_ENABLED);
+            c.ts = sp.getLong(Config.K_SAVED_AT, 0L);
+            o = new JSONObject(ConfigChannel.toJson(c));
         } catch (Exception ignored) {
         }
         // 记录最近一次被微信进程读取的时间，设置页用来显示模块是否已生效

@@ -17,7 +17,7 @@
 
 ## 安装
 
-1. 到 [Releases](releases) 下载最新 APK（或直接安装仓库中的 `dist/WeChatCallAutoReply-1.3.apk`）。
+1. 到 [Releases](releases) 下载最新 APK（或直接安装仓库中的 `dist/WeChatCallAutoReply-1.4.apk`）。
 2. 安装后打开 LSPosed 管理器 → 模块 → 确认「**微信通话自动回复**」的模块开关与顶部总开关都已开启。
 3. 在「作用域」中只勾选 **微信**（`com.tencent.mm`），不要勾选微信的子进程。
 4. **强制停止微信**，再重新打开微信（让模块注入主进程并安装 Hook）。
@@ -96,6 +96,17 @@ q61.u1.a(toUser) ? s1.b()         // PPC 协程发送
 
 模块 App 通过只读 `ContentProvider`（`content://com.autoreceieve.wxreply.settings/config`）暴露设置 JSON；微信进程内使用微信自己的 Application Context 读取（`com.tencent.mm.sdk.platformtools.x2.a`，失败时退回反射 `ActivityThread`）。每次读取都会刷新设置页的「最近读取时间」，用于显示「模块已生效」。
 
+**不要求设置页 App 留在后台**：HyperOS / MIUI 会拦截微信在后台拉起其他 App 的 `ContentProvider`（日志中表现为 `WakePathChecker` / `security reject start` / `Failed to find provider info`），导致配置读取失败并回退到内置默认文案。为此设置页每次打开或保存时会把同一份配置同步到多条离线通道，微信侧按 `ts`（保存时间）取最新的一份：
+
+| 通道 | 写入方 | 读取方 | 说明 |
+| --- | --- | --- | --- |
+| ContentProvider | 设置页 App | 微信 | 设置页进程存活时优先，并刷新「最近读取时间」 |
+| 共享图片 | 设置页 App 写入 MediaStore | 微信（相册权限） | 1×1 PNG `Pictures/WxCallReply/wxreply_cfg.png`，JSON 放在 `iTXt` 块（keyword `wxreply`）；无需额外权限 |
+| Settings.System | 设置页 App（需「修改系统设置」授权） | 微信 | 自定义键 `wxreply_cfg_v1`，未授权时自动跳过 |
+| 微信本地缓存 | 微信进程 | 微信进程 | 上次成功读取的副本，落在微信 `files/wxreply/wxreply_cfg_cache.json`，作为最后兜底 |
+
+四条通道都读不到时才使用内置默认文案。因此在设置页改完并点「保存设置」后，可以把设置页 App 从最近任务划掉，微信仍能读到你的自定义文案。
+
 ### 4. 模块声明（libxposed API 102）
 
 ```
@@ -169,6 +180,7 @@ app/build/outputs/apk/release/app-release.apk
 
 ## 版本记录
 
+- **1.4**：修复把设置页 App 从后台划掉后，微信读不到配置而回退默认文案（「我现在不方便接听，稍后回复你。」+ 5 秒延迟）的问题。HyperOS 会拦截微信唤起设置页 `ContentProvider`；新增离线配置通道（共享图片 PNG / Settings.System / 微信本地缓存），按保存时间取最新，设置页打开或保存时自动同步，无需保持 App 在后台。
 - **1.3**：实测发现微信 8.0.80 的单人 / 群聊通话结束事件统一走 VoIPMP 的 `nx5.n3.Ji` 回调（`caller=false` 为来电方，`msgType=3` 为拒接，`1/2/4/5/8` 为未接）；改为由该回调统一触发，修复来电事件被误过滤的问题。实测语音/视频的未接听与拒接均可自动回复。
 - 1.2：从旧式 Xposed API 82 迁移到 libxposed 现代 API 102（修复在 LSPosed 2.2.x / Android 16+ 上模块静默不加载、无日志的问题）。
 - 1.1：旧式 API 的 release 单 dex 诊断版。

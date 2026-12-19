@@ -10,8 +10,8 @@ android {
         applicationId "com.autoreceieve.wxreply"
         minSdk 29
         targetSdk 34
-        versionCode 4
-        versionName "1.3"
+        versionCode 5
+        versionName "1.4"
         // 强制单 dex：LSPosed 读取 assets/xposed_init 时只从主 dex 找入口类
         multiDexEnabled false
     }

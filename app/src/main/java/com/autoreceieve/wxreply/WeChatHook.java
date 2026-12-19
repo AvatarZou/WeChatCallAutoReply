@@ -11,7 +11,6 @@ import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.Log;
 
-import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -87,6 +86,23 @@ final class WeChatHook {
         hookMultitalk();
 
         log("hooks installed on WeChat 8.0.80");
+        // 启动后稍等 Application 初始化完成再探测一遍配置通道，便于确认微信能否读到自定义文案
+        try {
+            if (sWork != null) {
+                sWork.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            readConfig();
+                        } catch (Throwable t) {
+                            log("delayed readConfig failed: " + t);
+                        }
+                    }
+                }, 4000L);
+            }
+        } catch (Throwable t) {
+            log("schedule readConfig failed: " + t);
+        }
     }
 
     /**
@@ -370,53 +386,119 @@ final class WeChatHook {
         }
     }
 
-    /** 通过只读 ContentProvider 读取模块设置页里的配置 */
+    /**
+     * 读取模块设置页里的配置。按优先级尝试多条通道，按 JSON 内 ts（保存时间）取最新：
+     *   1) SettingsProvider（设置页进程存活时可读，并顺便记录 last_ping）
+     *   2) Settings.System 自定义键（不依赖设置页进程，无需权限）
+     *   3) MediaStore 里的共享配置图片（不依赖设置页进程，用微信相册权限读取）
+     *   4) 微信进程内本地缓存（上次成功读取的副本，最终兜底）
+     * 全部不可用时才回退内置默认文案。
+     */
     private static Config.ConfigSnapshot readConfig() {
-        Config.ConfigSnapshot c = new Config.ConfigSnapshot();
-        c.enabled = Config.DEF_ENABLED;
-        c.delaySec = Config.DEF_DELAY_SEC;
-        c.defaultReply = Config.DEF_REPLY;
-        c.customEnabled = Config.DEF_CUSTOM_ENABLED;
-        c.groupEnabled = Config.DEF_GROUP_ENABLED;
-        c.voiceMissed = "";
-        c.videoMissed = "";
-        c.voiceRejected = "";
-        c.videoRejected = "";
-        Cursor cur = null;
-        try {
-            Context ctx = appContext();
-            if (ctx == null) {
-                log("readConfig: appContext is null, use defaults");
-                return c;
-            }
-            ContentResolver cr = ctx.getContentResolver();
-            cur = cr.query(CONFIG_URI, null, null, null, null);
-            if (cur == null || !cur.moveToFirst()) return c;
-            int idx = cur.getColumnIndex("json");
-            if (idx < 0) return c;
-            String json = cur.getString(idx);
-            if (json == null) return c;
-            JSONObject o = new JSONObject(json);
-            c.enabled = o.optBoolean("enabled", Config.DEF_ENABLED);
-            c.delaySec = o.optInt("delay", Config.DEF_DELAY_SEC);
-            c.defaultReply = o.optString("defaultReply", Config.DEF_REPLY);
-            c.customEnabled = o.optBoolean("customEnabled", Config.DEF_CUSTOM_ENABLED);
-            c.voiceMissed = o.optString("voiceMissed", "");
-            c.videoMissed = o.optString("videoMissed", "");
-            c.voiceRejected = o.optString("voiceRejected", "");
-            c.videoRejected = o.optString("videoRejected", "");
-            c.groupEnabled = o.optBoolean("groupEnabled", Config.DEF_GROUP_ENABLED);
-        } catch (Throwable t) {
-            log("readConfig error: " + t);
-        } finally {
-            if (cur != null) {
-                try {
-                    cur.close();
-                } catch (Throwable ignored) {
+        Context ctx = appContext();
+        Config.ConfigSnapshot best = null;
+        String bestJson = null;
+        String bestSrc = null;
+
+        // 1) ContentProvider（设置页进程被划掉后，HyperOS 会拦截启动，query 返回 null）
+        if (ctx != null) {
+            Cursor cur = null;
+            try {
+                cur = ctx.getContentResolver().query(CONFIG_URI, null, null, null, null);
+                if (cur != null && cur.moveToFirst()) {
+                    int idx = cur.getColumnIndex("json");
+                    if (idx >= 0) {
+                        String json = cur.getString(idx);
+                        Config.ConfigSnapshot c = ConfigChannel.fromJson(json);
+                        if (c != null) {
+                            best = c;
+                            bestJson = json;
+                            bestSrc = "provider";
+                        }
+                    }
+                }
+            } catch (Throwable t) {
+                log("readConfig provider error: " + t);
+            } finally {
+                if (cur != null) {
+                    try {
+                        cur.close();
+                    } catch (Throwable ignored) {
+                    }
                 }
             }
         }
-        return c;
+
+        // 2) Settings.System 通道
+        if (ctx != null) {
+            try {
+                String json = ConfigChannel.readSystem(ctx);
+                Config.ConfigSnapshot c = ConfigChannel.fromJson(json);
+                if (c != null && (best == null || c.ts > best.ts)) {
+                    best = c;
+                    bestJson = json;
+                    bestSrc = "system";
+                }
+            } catch (Throwable t) {
+                log("readConfig system error: " + t);
+            }
+        }
+
+        // 3) MediaStore 共享图片通道
+        if (ctx != null) {
+            try {
+                String json = ConfigChannel.readMediaStore(ctx);
+                Config.ConfigSnapshot c = ConfigChannel.fromJson(json);
+                if (c != null && (best == null || c.ts > best.ts)) {
+                    best = c;
+                    bestJson = json;
+                    bestSrc = "media";
+                }
+            } catch (Throwable t) {
+                log("readConfig media error: " + t);
+            }
+        }
+
+        // 4) 微信进程内本地缓存
+        if (ctx != null) {
+            try {
+                String json = ConfigChannel.readCache(ctx);
+                Config.ConfigSnapshot c = ConfigChannel.fromJson(json);
+                if (c != null && (best == null || c.ts > best.ts)) {
+                    best = c;
+                    bestJson = json;
+                    bestSrc = "cache";
+                }
+            } catch (Throwable t) {
+                log("readConfig cache error: " + t);
+            }
+        }
+
+        if (best == null) {
+            log("readConfig: no channel available -> use built-in defaults; ctx=" + (ctx != null)
+                    + " sys=[" + ConfigChannel.errSystem + "] media=[" + ConfigChannel.errMedia
+                    + "] cache=[" + ConfigChannel.errCache + "]");
+            return ConfigChannel.defaults();
+        }
+
+        // 成功读到非缓存来源时刷新微信本地缓存，之后即使其他通道都失效也能保持自定义文案
+        if (ctx != null && !"cache".equals(bestSrc)) {
+            try {
+                ConfigChannel.writeCache(ctx, bestJson);
+            } catch (Throwable ignored) {
+            }
+        }
+        log("readConfig source=" + bestSrc + " ts=" + best.ts
+                + " enabled=" + best.enabled + " delay=" + best.delaySec
+                + " custom=" + best.customEnabled + " group=" + best.groupEnabled
+                + " text=" + oneLine(best.defaultReply, 60));
+        return best;
+    }
+
+    private static String oneLine(String s, int max) {
+        if (s == null) return "";
+        String t = s.replace('\n', ' ').replace('\r', ' ').trim();
+        return t.length() > max ? t.substring(0, max) + "..." : t;
     }
 
     /** 以当前登录账号身份向 talker（好友 username 或群 xxx@chatroom）发送一条文本消息 */

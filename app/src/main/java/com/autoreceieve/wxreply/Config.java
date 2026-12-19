@@ -18,6 +18,18 @@ public final class Config {
     public static final String K_VIDEO_REJECTED = "reply_video_rejected";
     public static final String K_GROUP_ENABLED = "group_enabled";
     public static final String K_LAST_PING = "last_ping";
+    /** 最近一次点击“保存”的时间（毫秒），用于在多通道之间判断新旧 */
+    public static final String K_SAVED_AT = "saved_at";
+
+    // ---- 不依赖设置页进程存活的跨进程通道 ----
+    /** 系统设置通道：Settings.System 自定义键（微信进程可直接读，无需启动本应用） */
+    public static final String SYS_KEY = "wxreply_cfg_v1";
+    /** 共享图片通道：本应用写入 MediaStore 的一张小 PNG，JSON 放在 iTXt 块里；微信用相册权限读取 */
+    public static final String MEDIA_DIR = "Pictures/WxCallReply";
+    public static final String MEDIA_NAME = "wxreply_cfg.png";
+    public static final String PNG_KEYWORD = "wxreply";
+    /** 微信进程内的本地缓存文件名（落在微信自己的 files 目录） */
+    public static final String CACHE_FILE = "wxreply_cfg_cache.json";
 
     public static final boolean DEF_ENABLED = true;
     public static final int DEF_DELAY_SEC = 5;
@@ -78,5 +90,7 @@ public final class Config {
         public String voiceRejected;
         public String videoRejected;
         public boolean groupEnabled;
+        /** 配置保存时间戳（毫秒），多通道取最新 */
+        public long ts;
     }
 }

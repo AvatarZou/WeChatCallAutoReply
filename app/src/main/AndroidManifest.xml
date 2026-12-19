@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- 可选备用通道：把配置写入 Settings.System 自定义键，微信进程可直接读取；
+         共享图片通道不需要该权限即可工作 -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+
     <application
         android:allowBackup="false"
         android:description="@string/xposed_desc"

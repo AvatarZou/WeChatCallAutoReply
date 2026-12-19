@@ -1,8 +1,11 @@
 package com.autoreceieve.wxreply;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.Switch;
@@ -28,6 +31,8 @@ public class MainActivity extends Activity {
     private TextView tvStatus;
 
     private SharedPreferences sp;
+    private boolean mMediaOk;
+    private boolean mSysOk;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -57,13 +62,39 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "已填入默认值，请点击保存", Toast.LENGTH_SHORT).show();
         });
 
+        // 未授予“修改系统设置”时可点击状态文字去授权，作为共享图片通道之外的备用通道
+        tvStatus.setOnClickListener(v -> {
+            if (!Settings.System.canWrite(this)) {
+                openWriteSettings();
+            }
+        });
+
         loadFromPrefs();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        // 每次回到页面都把当前已保存的配置同步到离线通道，升级后打开一次即可生效，无需重新保存
+        if (sp.getLong(Config.K_SAVED_AT, 0L) <= 0L) {
+            sp.edit().putLong(Config.K_SAVED_AT, System.currentTimeMillis()).apply();
+        }
+        syncChannels(false);
         refreshStatus();
+    }
+
+    private void openWriteSettings() {
+        try {
+            Intent it = new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(it);
+        } catch (Throwable t) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS));
+            } catch (Throwable t2) {
+                Toast.makeText(this, "无法打开系统授权页，请手动在系统设置中授予「修改系统设置」", Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void loadFromPrefs() {
@@ -94,6 +125,39 @@ public class MainActivity extends Activity {
         etVideoRejected.setText("");
     }
 
+    private Config.ConfigSnapshot snapshotFromPrefs() {
+        Config.ConfigSnapshot c = ConfigChannel.defaults();
+        c.enabled = sp.getBoolean(Config.K_ENABLED, Config.DEF_ENABLED);
+        c.delaySec = sp.getInt(Config.K_DELAY_SEC, Config.DEF_DELAY_SEC);
+        if (c.delaySec < Config.MIN_DELAY_SEC) c.delaySec = Config.MIN_DELAY_SEC;
+        if (c.delaySec > Config.MAX_DELAY_SEC) c.delaySec = Config.MAX_DELAY_SEC;
+        c.defaultReply = sp.getString(Config.K_REPLY_DEFAULT, Config.DEF_REPLY);
+        c.customEnabled = sp.getBoolean(Config.K_CUSTOM_ENABLED, Config.DEF_CUSTOM_ENABLED);
+        c.voiceMissed = sp.getString(Config.K_VOICE_MISSED, "");
+        c.videoMissed = sp.getString(Config.K_VIDEO_MISSED, "");
+        c.voiceRejected = sp.getString(Config.K_VOICE_REJECTED, "");
+        c.videoRejected = sp.getString(Config.K_VIDEO_REJECTED, "");
+        c.groupEnabled = sp.getBoolean(Config.K_GROUP_ENABLED, Config.DEF_GROUP_ENABLED);
+        c.ts = sp.getLong(Config.K_SAVED_AT, 0L);
+        return c;
+    }
+
+    /** 把当前配置写入不依赖本应用进程存活的通道（共享图片 + 系统设置） */
+    private void syncChannels(boolean showToast) {
+        String json = ConfigChannel.toJson(snapshotFromPrefs());
+        mMediaOk = ConfigChannel.writeMediaStore(this, json);
+        mSysOk = ConfigChannel.writeSystem(this, json);
+        if (showToast) {
+            String msg;
+            if (mMediaOk || mSysOk) {
+                msg = "已保存，离线通道已同步，无需保持本应用在后台";
+            } else {
+                msg = "已保存，但离线通道写入失败；请确认已授予相册/系统设置权限";
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void save() {
         String def = etDefault.getText().toString().trim();
         if (def.isEmpty()) {
@@ -121,18 +185,33 @@ public class MainActivity extends Activity {
                 .putString(Config.K_VIDEO_MISSED, etVideoMissed.getText().toString().trim())
                 .putString(Config.K_VOICE_REJECTED, etVoiceRejected.getText().toString().trim())
                 .putString(Config.K_VIDEO_REJECTED, etVideoRejected.getText().toString().trim())
+                .putLong(Config.K_SAVED_AT, System.currentTimeMillis())
                 .apply();
 
-        Toast.makeText(this, "已保存，返回微信后立即生效", Toast.LENGTH_SHORT).show();
+        syncChannels(true);
+        refreshStatus();
     }
 
     private void refreshStatus() {
+        long savedAt = sp.getLong(Config.K_SAVED_AT, 0L);
         long last = sp.getLong(Config.K_LAST_PING, 0L);
-        if (last <= 0) {
-            tvStatus.setText("尚未检测到微信进程读取配置。\n请确认：① 已在 LSPosed 中启用本模块并勾选作用域「微信」；② 已强行停止并重新打开微信；③ 微信版本为 8.0.80。");
-        } else {
-            String time = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()).format(new Date(last));
-            tvStatus.setText("模块已生效（最近一次被微信进程读取：" + time + "）");
+        StringBuilder sb = new StringBuilder();
+        if (savedAt > 0) {
+            sb.append("文案保存于 ").append(fmt(savedAt)).append("\n");
         }
+        sb.append("离线读取通道：共享图片 ").append(mMediaOk ? "✓" : "✗")
+                .append(" ｜ 系统设置 ").append(mSysOk ? "✓" : "未授权（点此可授权，备用）")
+                .append("\n");
+        sb.append("无需保持本应用在后台；微信划掉重开后直接读取。\n");
+        if (last > 0) {
+            sb.append("设置页接口最近被微信读取：").append(fmt(last));
+        } else {
+            sb.append("已启用离线读取通道：微信划掉重开后即可直接读取，无需本应用留在后台。");
+        }
+        tvStatus.setText(sb.toString());
+    }
+
+    private static String fmt(long ms) {
+        return new SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()).format(new Date(ms));
     }
 }
