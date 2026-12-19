@@ -1,0 +1,17 @@
+# Gradle / Android Studio
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+.cxx/
+*.hprof
+
+# 构建日志
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db

@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true"
+    android:clipToPadding="false"
+    android:fitsSystemWindows="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingLeft="16dp"
+        android:paddingTop="20dp"
+        android:paddingRight="16dp"
+        android:paddingBottom="32dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="微信通话自动回复"
+            android:textColor="#1A1A1A"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="微信语音 / 视频来电未接听或被你拒接后，自动向来电人（群聊则为群内）发送下方文案。"
+            android:textColor="#6B7075"
+            android:textSize="13sp" />
+
+        <!-- 生效状态 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/btn_secondary_bg"
+            android:orientation="vertical"
+            android:padding="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="模块状态"
+                android:textColor="#06AD56"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tv_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:lineSpacingExtra="3dp"
+                android:text="检测中…"
+                android:textColor="#33383D"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- 总开关 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="16dp"
+            android:paddingTop="10dp"
+            android:paddingRight="10dp"
+            android:paddingBottom="10dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="启用自动回复"
+                    android:textColor="#1A1A1A"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="关闭后所有来电都不会自动发送"
+                    android:textColor="#8A9096"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/sw_enabled"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- 回复文案 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="回复文案"
+                android:textColor="#1A1A1A"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="默认文案（所有场景通用）"
+                android:textColor="#4A5056"
+                android:textSize="13sp" />
+
+            <EditText
+                android:id="@+id/et_default"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/input_bg"
+                android:gravity="top|start"
+                android:hint="例如：我现在不方便接听，稍后回复你。"
+                android:inputType="textMultiLine"
+                android:lineSpacingExtra="3dp"
+                android:minHeight="88dp"
+                android:padding="12dp"
+                android:textColor="#1A1A1A"
+                android:textColorHint="#A8AEB4"
+                android:textSize="15sp" />
+
+            <Switch
+                android:id="@+id/sw_custom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="分场景自定义文案（留空则用默认文案）"
+                android:textColor="#33383D"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/ll_custom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="语音来电 · 未接听"
+                    android:textColor="#4A5056"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/et_voice_missed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/input_bg"
+                    android:gravity="top|start"
+                    android:hint="留空使用默认文案"
+                    android:inputType="textMultiLine"
+                    android:lineSpacingExtra="3dp"
+                    android:minHeight="64dp"
+                    android:padding="12dp"
+                    android:textColor="#1A1A1A"
+                    android:textColorHint="#A8AEB4"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="视频来电 · 未接听"
+                    android:textColor="#4A5056"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/et_video_missed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/input_bg"
+                    android:gravity="top|start"
+                    android:hint="留空使用默认文案"
+                    android:inputType="textMultiLine"
+                    android:lineSpacingExtra="3dp"
+                    android:minHeight="64dp"
+                    android:padding="12dp"
+                    android:textColor="#1A1A1A"
+                    android:textColorHint="#A8AEB4"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="语音来电 · 我拒接"
+                    android:textColor="#4A5056"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/et_voice_rejected"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/input_bg"
+                    android:gravity="top|start"
+                    android:hint="留空使用默认文案"
+                    android:inputType="textMultiLine"
+                    android:lineSpacingExtra="3dp"
+                    android:minHeight="64dp"
+                    android:padding="12dp"
+                    android:textColor="#1A1A1A"
+                    android:textColorHint="#A8AEB4"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="视频来电 · 我拒接"
+                    android:textColor="#4A5056"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/et_video_rejected"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/input_bg"
+                    android:gravity="top|start"
+                    android:hint="留空使用默认文案"
+                    android:inputType="textMultiLine"
+                    android:lineSpacingExtra="3dp"
+                    android:minHeight="64dp"
+                    android:padding="12dp"
+                    android:textColor="#1A1A1A"
+                    android:textColorHint="#A8AEB4"
+                    android:textSize="15sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 发送时机 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:background="@drawable/card_bg"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="发送时机"
+                android:textColor="#1A1A1A"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="延迟发送（秒）"
+                        android:textColor="#33383D"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="通话结束后等待多少秒再发送，0 为立即发送，范围 0–120"
+                        android:textColor="#8A9096"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <EditText
+                    android:id="@+id/et_delay"
+                    android:layout_width="72dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="12dp"
+                    android:background="@drawable/input_bg"
+                    android:gravity="center"
+                    android:inputType="number"
+                    android:maxLength="3"
+                    android:paddingTop="9dp"
+                    android:paddingBottom="9dp"
+                    android:textColor="#1A1A1A"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <Switch
+                android:id="@+id/sw_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="群聊语音 / 视频来电也自动回复（群内发送，不 @ 人）"
+                android:textColor="#33383D"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <!-- 操作按钮 -->
+        <TextView
+            android:id="@+id/btn_save"
+            android:layout_width="match_parent"
+            android:layout_height="50dp"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/btn_primary_bg"
+            android:gravity="center"
+            android:text="保存设置"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_reset"
+            android:layout_width="match_parent"
+            android:layout_height="46dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/btn_secondary_bg"
+            android:gravity="center"
+            android:text="恢复默认设置"
+            android:textColor="#06AD56"
+            android:textSize="15sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:lineSpacingExtra="4dp"
+            android:text="使用步骤：\n1. 在 LSPosed 管理器中启用「微信通话自动回复」，作用域勾选微信；\n2. 强行停止并重新打开微信；\n3. 在本页编辑文案并保存，回到微信即可生效（无需再重启）。\n仅支持微信 8.0.80。"
+            android:textColor="#8A9096"
+            android:textSize="12sp" />
+    </LinearLayout>
+</ScrollView>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">微信通话自动回复</string>
+    <string name="xposed_desc">微信语音/视频来电未接听或拒接后，自动给来电人（群聊则为群内）发送自定义文案</string>
+</resources>
